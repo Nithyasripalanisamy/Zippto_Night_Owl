@@ -11,7 +11,7 @@ st.title("Zippto Night Owl – Business Analysis")
 
 # Load delivered orders from ZIP file
 orders = pd.read_csv(
-    "output/delivered_orders.zip",
+    "delivered_orders.zip",
     compression="zip"
 )
 
@@ -48,7 +48,7 @@ end_date = st.sidebar.date_input(
 filtered_orders = filtered_orders[
     (filtered_orders["created_at_ist"].dt.date >= start_date) &
     (filtered_orders["created_at_ist"].dt.date <= end_date)
-]
+].copy()
 
 # Business overview
 st.subheader("Overall Business Overview")
@@ -58,7 +58,9 @@ col1, col2, col3 = st.columns(3)
 total_orders = len(filtered_orders)
 
 night_orders = len(
-    filtered_orders[filtered_orders["order_type"] == "Night"]
+    filtered_orders[
+        filtered_orders["order_type"] == "Night"
+    ]
 )
 
 night_share = (
@@ -72,7 +74,9 @@ col3.metric("Night Order Share", f"{night_share:.2f}%")
 
 # Day vs Night orders
 st.subheader("Day vs Night Orders")
-st.bar_chart(filtered_orders["order_type"].value_counts())
+
+order_summary = filtered_orders["order_type"].value_counts()
+st.bar_chart(order_summary)
 
 # On-time delivery
 st.subheader("On-Time Delivery – Day vs Night")
@@ -90,10 +94,13 @@ st.bar_chart(on_time_summary)
 
 # City-wise orders
 st.subheader("City-wise Delivered Orders")
-st.bar_chart(filtered_orders["city"].value_counts())
+
+city_summary = filtered_orders["city"].value_counts()
+st.bar_chart(city_summary)
 
 # Night repeat rate
 st.subheader("Night Repeat Rate")
+
 st.metric("Repeat Rate", "85.72%")
 
 # Free delivery experiment
@@ -104,11 +111,15 @@ experiment_data = pd.DataFrame({
     "Average Night Orders": [0.6501, 0.7467]
 })
 
-st.bar_chart(experiment_data.set_index("Group"))
+st.bar_chart(
+    experiment_data.set_index("Group")
+)
+
 st.metric("Percentage Lift", "14.86%")
 
 # Contribution margin
 st.subheader("Contribution Margin")
+
 st.write("Day: ₹97.17 per order")
 st.write("Night: -₹21.52 per order")
 
@@ -120,4 +131,6 @@ refund_data = pd.DataFrame({
     "Refund Rate (%)": [1.81, 2.72]
 })
 
-st.bar_chart(refund_data.set_index("Order Type"))
+st.bar_chart(
+    refund_data.set_index("Order Type")
+)
