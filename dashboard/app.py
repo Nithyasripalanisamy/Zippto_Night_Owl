@@ -9,7 +9,7 @@ st.set_page_config(
 
 st.title("Zippto Night Owl – Business Analysis")
 
-# Load delivered orders from ZIP file
+# Load data
 orders = pd.read_csv(
     "delivered_orders.zip",
     compression="zip"
@@ -20,40 +20,63 @@ orders["created_at_ist"] = pd.to_datetime(
     errors="coerce"
 )
 
+orders = orders.dropna(subset=["created_at_ist"])
+
+orders["year"] = orders["created_at_ist"].dt.year
+
 st.sidebar.header("Filters")
 
-# City filter
-selected_city = st.sidebar.multiselect(
-    "Select City",
-    options=sorted(orders["city"].dropna().unique()),
-    default=[]
+# Year filter
+years = sorted(orders["year"].unique())
+
+selected_year = st.sidebar.selectbox(
+    "Select Year",
+    ["All Years"] + years
 )
 
-filtered_orders = (
-    orders[orders["city"].isin(selected_city)].copy()
-    if selected_city else orders.copy()
-)
+if selected_year == "All Years":
+    year_orders = orders.copy()
+else:
+    year_orders = orders[
+        orders["year"] == selected_year
+    ].copy()
 
 # Date filter
+min_date = year_orders["created_at_ist"].min().date()
+max_date = year_orders["created_at_ist"].max().date()
+
 start_date = st.sidebar.date_input(
     "Start Date",
-    orders["created_at_ist"].min().date()
+    min_date,
+    min_value=min_date,
+    max_value=max_date
 )
 
 end_date = st.sidebar.date_input(
     "End Date",
-    orders["created_at_ist"].max().date()
+    max_date,
+    min_value=min_date,
+    max_value=max_date
 )
 
-filtered_orders = filtered_orders[
-    (filtered_orders["created_at_ist"].dt.date >= start_date) &
-    (filtered_orders["created_at_ist"].dt.date <= end_date)
+# City filter
+selected_city = st.sidebar.multiselect(
+    "Select City",
+    sorted(year_orders["city"].dropna().unique())
+)
+
+filtered_orders = year_orders[
+    (year_orders["created_at_ist"].dt.date >= start_date) &
+    (year_orders["created_at_ist"].dt.date <= end_date)
 ].copy()
+
+if selected_city:
+    filtered_orders = filtered_orders[
+        filtered_orders["city"].isin(selected_city)
+    ]
 
 # Business overview
 st.subheader("Overall Business Overview")
-
-col1, col2, col3 = st.columns(3)
 
 total_orders = len(filtered_orders)
 
@@ -63,19 +86,32 @@ night_orders = len(
     ]
 )
 
+day_orders = len(
+    filtered_orders[
+        filtered_orders["order_type"] == "Day"
+    ]
+)
+
 night_share = (
     night_orders / total_orders * 100
     if total_orders > 0 else 0
 )
 
+col1, col2, col3 = st.columns(3)
+
 col1.metric("Total Delivered Orders", f"{total_orders:,}")
-col2.metric("Night Orders", f"{night_orders:,}")
+col2.metric("Day Orders", f"{day_orders:,}")
 col3.metric("Night Order Share", f"{night_share:.2f}%")
 
 # Day vs Night orders
 st.subheader("Day vs Night Orders")
 
-order_summary = filtered_orders["order_type"].value_counts()
+order_summary = (
+    filtered_orders["order_type"]
+    .value_counts()
+    .reindex(["Day", "Night"], fill_value=0)
+)
+st.write(order_summary)
 st.bar_chart(order_summary)
 
 # On-time delivery
@@ -87,7 +123,10 @@ filtered_orders["on_time"] = (
 )
 
 on_time_summary = (
-    filtered_orders.groupby("order_type")["on_time"].mean() * 100
+    filtered_orders.groupby("order_type")["on_time"]
+    .mean()
+    .mul(100)
+    .reindex(["Day", "Night"])
 )
 
 st.bar_chart(on_time_summary)
@@ -96,6 +135,7 @@ st.bar_chart(on_time_summary)
 st.subheader("City-wise Delivered Orders")
 
 city_summary = filtered_orders["city"].value_counts()
+
 st.bar_chart(city_summary)
 
 # Night repeat rate
