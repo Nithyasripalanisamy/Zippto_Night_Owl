@@ -24,7 +24,6 @@ orders = orders.dropna(subset=["created_at_ist"])
 
 orders["year"] = orders["created_at_ist"].dt.year
 
-# Ensure numeric columns
 orders["delivered_minutes"] = pd.to_numeric(
     orders["delivered_minutes"], errors="coerce"
 )
@@ -33,10 +32,10 @@ orders["promised_minutes"] = pd.to_numeric(
     orders["promised_minutes"], errors="coerce"
 )
 
+# Sidebar filters
 st.sidebar.header("Filters")
 
-# Year filter
-years = sorted(orders["year"].unique())
+years = sorted(orders["year"].dropna().unique())
 
 selected_year = st.sidebar.selectbox(
     "Select Year",
@@ -85,7 +84,7 @@ if selected_city:
         filtered_orders["city"].isin(selected_city)
     ].copy()
 
-# Business overview
+# Business Overview
 st.subheader("Overall Business Overview")
 
 total_orders = len(filtered_orders)
@@ -123,25 +122,37 @@ st.bar_chart(order_summary)
 # On-Time Delivery
 st.subheader("On-Time Delivery – Day vs Night")
 
-filtered_orders["on_time"] = (
-    filtered_orders["delivered_minutes"]
-    <= filtered_orders["promised_minutes"]
+valid_orders = filtered_orders.dropna(
+    subset=["delivered_minutes", "promised_minutes"]
+).copy()
+
+valid_orders["on_time"] = (
+    valid_orders["delivered_minutes"]
+    <= valid_orders["promised_minutes"]
 )
 
 on_time_summary = (
-    filtered_orders
-    .dropna(subset=["on_time"])
-    .groupby("order_type")["on_time"]
+    valid_orders.groupby("order_type")["on_time"]
     .mean()
     .mul(100)
     .reindex(["Day", "Night"])
 )
 
-st.bar_chart(on_time_summary)
+on_time_summary = on_time_summary.fillna(0)
 
-# Display calculated percentages for verification
-st.write("On-Time Delivery Percentage:")
-st.write(on_time_summary.round(2))
+col1, col2 = st.columns(2)
+
+col1.metric(
+    "Day On-Time Delivery",
+    f"{on_time_summary['Day']:.2f}%"
+)
+
+col2.metric(
+    "Night On-Time Delivery",
+    f"{on_time_summary['Night']:.2f}%"
+)
+
+st.bar_chart(on_time_summary)
 
 # City-wise Orders
 st.subheader("City-wise Delivered Orders")
