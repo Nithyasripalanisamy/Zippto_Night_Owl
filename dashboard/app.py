@@ -1,6 +1,6 @@
+
 import streamlit as st
 import pandas as pd
-import sqlite3
 
 st.set_page_config(
     page_title="Zippto Night Owl Dashboard",
@@ -9,27 +9,32 @@ st.set_page_config(
 
 st.title("Zippto Night Owl – Business Analysis")
 
-conn = sqlite3.connect("output/zippto_analysis.db")
-
-orders = pd.read_sql_query(
-    "SELECT * FROM delivered_orders", conn
-)
-st.sidebar.header("Filters")
-
-selected_city = st.sidebar.multiselect(
-    "Select City",
-    options=sorted(orders["city"].unique()),
-    default=[]
+# Load delivered orders from ZIP file
+orders = pd.read_csv(
+    "output/delivered_orders.zip",
+    compression="zip"
 )
 
 orders["created_at_ist"] = pd.to_datetime(
     orders["created_at_ist"],
     errors="coerce"
 )
-filtered_orders = orders[
-    orders["city"].isin(selected_city)
-] if selected_city else orders.copy()
 
+st.sidebar.header("Filters")
+
+# City filter
+selected_city = st.sidebar.multiselect(
+    "Select City",
+    options=sorted(orders["city"].dropna().unique()),
+    default=[]
+)
+
+filtered_orders = (
+    orders[orders["city"].isin(selected_city)].copy()
+    if selected_city else orders.copy()
+)
+
+# Date filter
 start_date = st.sidebar.date_input(
     "Start Date",
     orders["created_at_ist"].min().date()
@@ -44,11 +49,14 @@ filtered_orders = filtered_orders[
     (filtered_orders["created_at_ist"].dt.date >= start_date) &
     (filtered_orders["created_at_ist"].dt.date <= end_date)
 ]
+
+# Business overview
 st.subheader("Overall Business Overview")
 
 col1, col2, col3 = st.columns(3)
 
 total_orders = len(filtered_orders)
+
 night_orders = len(
     filtered_orders[filtered_orders["order_type"] == "Night"]
 )
@@ -62,62 +70,33 @@ col1.metric("Total Delivered Orders", f"{total_orders:,}")
 col2.metric("Night Orders", f"{night_orders:,}")
 col3.metric("Night Order Share", f"{night_share:.2f}%")
 
+# Day vs Night orders
 st.subheader("Day vs Night Orders")
+st.bar_chart(filtered_orders["order_type"].value_counts())
 
-order_summary = filtered_orders["order_type"].value_counts()
-
-st.bar_chart(order_summary)
+# On-time delivery
 st.subheader("On-Time Delivery – Day vs Night")
 
-on_time_data = filtered_orders.copy()
-
-on_time_data["on_time"] = (
-    on_time_data["delivered_minutes"]
-    <= on_time_data["promised_minutes"]
+filtered_orders["on_time"] = (
+    filtered_orders["delivered_minutes"]
+    <= filtered_orders["promised_minutes"]
 )
 
 on_time_summary = (
-    on_time_data.groupby("order_type")["on_time"].mean() * 100
+    filtered_orders.groupby("order_type")["on_time"].mean() * 100
 )
 
 st.bar_chart(on_time_summary)
 
-
+# City-wise orders
 st.subheader("City-wise Delivered Orders")
+st.bar_chart(filtered_orders["city"].value_counts())
 
-city_summary = filtered_orders["city"].value_counts()
-
-st.bar_chart(city_summary)
-
+# Night repeat rate
 st.subheader("Night Repeat Rate")
-
 st.metric("Repeat Rate", "85.72%")
 
-st.subheader("Free Delivery Experiment")
-
-st.write("Control Average:", 0.6501)
-st.write("Free Delivery Average:", 0.7467)
-st.metric("Percentage Lift", "14.86%")
-
-st.subheader("Contribution Margin")
-
-
-st.write("Day: ₹97.17 per order")
-st.write("Night: -₹21.52 per order")
-st.subheader("Refund Rate – Day vs Night")
-
-refund_data = pd.DataFrame({
-    "Order Type": ["Day", "Night"],
-    "Refund Rate (%)": [1.81, 2.72]
-})
-
-st.bar_chart(
-    refund_data.set_index("Order Type")
-)
-st.subheader("Night Repeat Rate")
-
-st.metric("Repeat Rate", "85.72%")
-
+# Free delivery experiment
 st.subheader("Free Delivery Experiment")
 
 experiment_data = pd.DataFrame({
@@ -125,8 +104,20 @@ experiment_data = pd.DataFrame({
     "Average Night Orders": [0.6501, 0.7467]
 })
 
-st.bar_chart(
-    experiment_data.set_index("Group")
-)
-
+st.bar_chart(experiment_data.set_index("Group"))
 st.metric("Percentage Lift", "14.86%")
+
+# Contribution margin
+st.subheader("Contribution Margin")
+st.write("Day: ₹97.17 per order")
+st.write("Night: -₹21.52 per order")
+
+# Refund rate
+st.subheader("Refund Rate – Day vs Night")
+
+refund_data = pd.DataFrame({
+    "Order Type": ["Day", "Night"],
+    "Refund Rate (%)": [1.81, 2.72]
+})
+
+st.bar_chart(refund_data.set_index("Order Type"))
