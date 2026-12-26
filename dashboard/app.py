@@ -24,6 +24,15 @@ orders = orders.dropna(subset=["created_at_ist"])
 
 orders["year"] = orders["created_at_ist"].dt.year
 
+# Ensure numeric columns
+orders["delivered_minutes"] = pd.to_numeric(
+    orders["delivered_minutes"], errors="coerce"
+)
+
+orders["promised_minutes"] = pd.to_numeric(
+    orders["promised_minutes"], errors="coerce"
+)
+
 st.sidebar.header("Filters")
 
 # Year filter
@@ -65,6 +74,7 @@ selected_city = st.sidebar.multiselect(
     sorted(year_orders["city"].dropna().unique())
 )
 
+# Apply filters
 filtered_orders = year_orders[
     (year_orders["created_at_ist"].dt.date >= start_date) &
     (year_orders["created_at_ist"].dt.date <= end_date)
@@ -73,24 +83,20 @@ filtered_orders = year_orders[
 if selected_city:
     filtered_orders = filtered_orders[
         filtered_orders["city"].isin(selected_city)
-    ]
+    ].copy()
 
 # Business overview
 st.subheader("Overall Business Overview")
 
 total_orders = len(filtered_orders)
 
-night_orders = len(
-    filtered_orders[
-        filtered_orders["order_type"] == "Night"
-    ]
-)
+day_orders = (
+    filtered_orders["order_type"] == "Day"
+).sum()
 
-day_orders = len(
-    filtered_orders[
-        filtered_orders["order_type"] == "Day"
-    ]
-)
+night_orders = (
+    filtered_orders["order_type"] == "Night"
+).sum()
 
 night_share = (
     night_orders / total_orders * 100
@@ -103,7 +109,7 @@ col1.metric("Total Delivered Orders", f"{total_orders:,}")
 col2.metric("Day Orders", f"{day_orders:,}")
 col3.metric("Night Order Share", f"{night_share:.2f}%")
 
-# Day vs Night orders
+# Day vs Night Orders
 st.subheader("Day vs Night Orders")
 
 order_summary = (
@@ -111,10 +117,10 @@ order_summary = (
     .value_counts()
     .reindex(["Day", "Night"], fill_value=0)
 )
-st.write(order_summary)
+
 st.bar_chart(order_summary)
 
-# On-time delivery
+# On-Time Delivery
 st.subheader("On-Time Delivery – Day vs Night")
 
 filtered_orders["on_time"] = (
@@ -123,7 +129,9 @@ filtered_orders["on_time"] = (
 )
 
 on_time_summary = (
-    filtered_orders.groupby("order_type")["on_time"]
+    filtered_orders
+    .dropna(subset=["on_time"])
+    .groupby("order_type")["on_time"]
     .mean()
     .mul(100)
     .reindex(["Day", "Night"])
@@ -131,19 +139,23 @@ on_time_summary = (
 
 st.bar_chart(on_time_summary)
 
-# City-wise orders
+# Display calculated percentages for verification
+st.write("On-Time Delivery Percentage:")
+st.write(on_time_summary.round(2))
+
+# City-wise Orders
 st.subheader("City-wise Delivered Orders")
 
 city_summary = filtered_orders["city"].value_counts()
 
 st.bar_chart(city_summary)
 
-# Night repeat rate
+# Night Repeat Rate
 st.subheader("Night Repeat Rate")
 
 st.metric("Repeat Rate", "85.72%")
 
-# Free delivery experiment
+# Free Delivery Experiment
 st.subheader("Free Delivery Experiment")
 
 experiment_data = pd.DataFrame({
@@ -157,13 +169,13 @@ st.bar_chart(
 
 st.metric("Percentage Lift", "14.86%")
 
-# Contribution margin
+# Contribution Margin
 st.subheader("Contribution Margin")
 
 st.write("Day: ₹97.17 per order")
 st.write("Night: -₹21.52 per order")
 
-# Refund rate
+# Refund Rate
 st.subheader("Refund Rate – Day vs Night")
 
 refund_data = pd.DataFrame({
