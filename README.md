@@ -6,6 +6,12 @@ This project analyzes night-time delivery performance for Zippto, a 10-minute gr
 
 The objective is to understand night delivery profitability, customer behavior, delivery performance, refunds, and the impact of a free-delivery experiment.
 
+## Live Dashboard
+
+Explore the interactive Streamlit dashboard:
+
+**[Open Zippto Night Owl Dashboard](https://zipptonightowl-ekxmxnq3ebhvvvbr9bh45f.streamlit.app/)**
+
 ## Tools & Technologies
 
 - Python
@@ -66,9 +72,9 @@ Zippto_Night_Owl/
 - The free-delivery experiment shows a positive observed lift in night orders per assigned user.
 - Statistical significance should be checked before making causal conclusions.
 
-## Dashboard
+## Dashboard Features
 
-An interactive Streamlit dashboard provides:
+The interactive Streamlit dashboard includes:
 
 - Year filter
 - City filter
@@ -81,7 +87,18 @@ An interactive Streamlit dashboard provides:
 - Contribution margin
 - Refund rate
 
-### Run the Dashboard
+## Data Cleaning
+
+The raw data was processed to:
+
+- Remove duplicate records.
+- Exclude test and cancelled orders from delivered-order analysis.
+- Standardize city names.
+- Convert UTC timestamps into IST.
+- Separate delivered orders and refund records.
+- Classify orders into Day and Night categories.
+
+## Run the Dashboard Locally
 
 Install the required libraries:
 
@@ -95,23 +112,12 @@ Run the Streamlit application:
 streamlit run dashboard/app.py
 ```
 
-The dashboard reads the cleaned delivered orders from `delivered_orders.zip`.
+The dashboard reads cleaned delivered orders from `delivered_orders.zip`.
 
 ## Reports
 
 - `reports/cfo_memo.md` – Business findings and recommendations for the CFO.
 - `reports/ai_judgement.md` – AI usage, verification process, and limitations.
-
-## Data Cleaning
-
-The raw data was processed to:
-
-- Remove duplicate records.
-- Exclude test and cancelled orders from delivered-order analysis.
-- Standardize city names.
-- Convert UTC timestamps into IST.
-- Separate delivered orders and refund records.
-- Classify orders into Day and Night categories.
 
 ## Conclusion
 
